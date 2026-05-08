@@ -1,0 +1,62 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>March Mammal Madness - Live Bracket</title>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 24px; }
+      .rounds { display: flex; gap: 20px; align-items: flex-start; }
+      .card { border: 1px solid #ddd; border-radius: 8px; padding: 12px; width: 240px; }
+      .team { padding: 4px 0; }
+      .winner { font-weight: bold; color: #116611; }
+    </style>
+  </head>
+  <body>
+    <h1 id="title"></h1>
+    <p>Live updates enabled. Open <a href="/admin.html">admin panel</a> to set winners.</p>
+
+    <div class="rounds" id="bracket"></div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+      const socket = io();
+      const el = document.getElementById('bracket');
+      const title = document.getElementById('title');
+
+      const nameById = state => Object.fromEntries(state.teams.map(t => [t.id, `#${t.seed} ${t.name}`]));
+      const roundName = r => ({1:'Quarterfinals',2:'Semifinals',3:'Final'})[r] || `Round ${r}`;
+
+      function render(state) {
+        title.textContent = `${state.season} Bracket`;
+        const names = nameById(state);
+        const groups = {};
+        for (const m of state.matchups) {
+          groups[m.round] ??= [];
+          groups[m.round].push(m);
+        }
+
+        el.innerHTML = '';
+        for (const round of Object.keys(groups).sort((a,b)=>Number(a)-Number(b))) {
+          const card = document.createElement('div');
+          card.className = 'card';
+          card.innerHTML = `<h3>${roundName(Number(round))}</h3>`;
+          groups[round].sort((a,b)=>a.slot-b.slot).forEach(m => {
+            const aClass = m.winner === m.a ? 'winner' : '';
+            const bClass = m.winner === m.b ? 'winner' : '';
+            const block = document.createElement('div');
+            block.innerHTML = `
+              <div><strong>${m.id.toUpperCase()}</strong></div>
+              <div class="team ${aClass}">${m.a ? names[m.a] : 'TBD'}</div>
+              <div class="team ${bClass}">${m.b ? names[m.b] : 'TBD'}</div>
+              <hr />
+            `;
+            card.appendChild(block);
+          });
+          el.appendChild(card);
+        }
+      }
+
+      socket.on('state:update', render);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>MMM Admin</title>
+    <style>body{font-family:Arial,sans-serif;margin:24px} .match{border:1px solid #ddd;border-radius:6px;padding:10px;margin-bottom:10px}</style>
+  </head>
+  <body>
+    <h1>Teacher/Admin Panel</h1>
+    <p>Click winner for each matchup. Changes broadcast to all users in real time.</p>
+    <div id="matches"></div>
+
+    <script>
+      const root = document.getElementById('matches');
+      let current;
+
+      const getState = async () => {
+        const r = await fetch('/api/state');
+        return r.json();
+      };
+
+      const setWinner = async (matchId, winnerId) => {
+        await fetch(`/api/admin/match/${matchId}/winner`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ winnerId })
+        });
+        current = await getState();
+        render(current);
+      };
+
+      const label = (teams, id) => {
+        const t = teams.find(x => x.id === id);
+        return t ? `#${t.seed} ${t.name}` : 'TBD';
+      };
+
+      function render(state) {
+        root.innerHTML = '';
+        const ordered = [...state.matchups].sort((a,b)=>a.round-b.round||a.slot-b.slot);
+        ordered.forEach(m => {
+          const div = document.createElement('div');
+          div.className = 'match';
+          div.innerHTML = `<strong>${m.id.toUpperCase()} (Round ${m.round})</strong><br/>`;
+
+          const a = document.createElement('button');
+          a.textContent = label(state.teams, m.a);
+          a.disabled = !m.a;
+          a.onclick = () => setWinner(m.id, m.a);
+
+          const b = document.createElement('button');
+          b.textContent = label(state.teams, m.b);
+          b.disabled = !m.b;
+          b.style.marginLeft = '8px';
+          b.onclick = () => setWinner(m.id, m.b);
+
+          const clear = document.createElement('button');
+          clear.textContent = 'Clear';
+          clear.style.marginLeft = '8px';
+          clear.onclick = () => setWinner(m.id, null);
+
+          const winner = document.createElement('div');
+          winner.style.marginTop = '6px';
+          winner.textContent = `Winner: ${m.winner ? label(state.teams, m.winner) : 'None'}`;
+
+          div.append(a,b,clear,winner);
+          root.appendChild(div);
+        });
+      }
+
+      (async () => {
+        current = await getState();
+        render(current);
+      })();
+    </script>
+  </body>
+</html>
